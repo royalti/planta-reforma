@@ -1,0 +1,57 @@
+import sys
+from playwright.sync_api import sync_playwright
+sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+from test_planta_helpers import ROOT, OUT, route, w2s, PAGE
+errs=[]
+def ok(c,m):
+    print(('PASS ' if c else 'FAIL ')+m)
+    if not c: errs.append(m)
+def swipe(cdp,x,y0,y1,steps=6):
+    cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y0}]})
+    for i in range(1,steps+1):cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x,'y':y0+(y1-y0)*i/steps}]})
+    cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+hdr=lambda pg:pg.evaluate("document.body.classList.contains('hdr')")
+with sync_playwright() as p:
+    b=p.chromium.launch()
+    # ----- celular -----
+    c=b.new_context(viewport={'width':390,'height':780},has_touch=True,is_mobile=True,device_scale_factor=2);pg=c.new_page();pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.route('**/*',route);pg.goto('file://'+PAGE);pg.wait_for_timeout(500)
+    cdp=c.new_cdp_session(pg)
+    box=pg.evaluate("(()=>{const r=document.querySelector('.stage').getBoundingClientRect();return[r.top,r.height]})()")
+    ok(box==[0,780],f'área da planta ocupa a tela toda: {box}')
+    ok(not hdr(pg) and pg.evaluate("document.querySelector('header').getBoundingClientRect().bottom<=0"),'cabeçalho escondido ao abrir')
+    t=pg.evaluate("(()=>{const r=document.querySelector('.tools').getBoundingClientRect();return[r.left,r.right,r.bottom]})()")
+    ok(t[0]>0 and t[1]<390 and t[2]<780,f'barra de ferramentas flutuante: {t}')
+    tr0=pg.evaluate("document.querySelector('#svg g')?.getAttribute('transform')")
+    swipe(cdp,200,300,420);pg.wait_for_timeout(300)
+    ok(not hdr(pg),'deslizar no meio da tela não mostra o cabeçalho')
+    swipe(cdp,200,5,120);pg.wait_for_timeout(350)
+    ok(hdr(pg) and pg.evaluate("document.querySelector('header').getBoundingClientRect().top>=0"),'deslizar da borda de cima mostra o cabeçalho')
+    pg.screenshot(path=OUT+'tc_hdr.png')
+    swipe(cdp,200,40,5);pg.wait_for_timeout(300)
+    ok(not hdr(pg),'deslizar para cima no cabeçalho esconde')
+    swipe(cdp,200,5,120);pg.wait_for_timeout(300)
+    pg.touchscreen.tap(200,500);pg.wait_for_timeout(450)
+    ok(not hdr(pg),'tocar na planta esconde o cabeçalho')
+    # painel do item fica acima da barra
+    pg.click('.zoom [data-z=fit]');pg.wait_for_timeout(200)
+    x,y=w2s(pg,4.5,3.0);pg.touchscreen.tap(x,y);pg.wait_for_timeout(500)
+    s=pg.evaluate("(()=>{const a=document.querySelector('#side').getBoundingClientRect(),t=document.querySelector('.tools').getBoundingClientRect();return[a.bottom,t.top,document.querySelector('#side').classList.contains('empty')]})()")
+    ok(not s[2] and s[0]<=s[1],f'painel do item acima da barra: {s}')
+    pg.screenshot(path=OUT+'tc_mobile.png')
+    pg.click('[data-a=menu]');pg.wait_for_timeout(150)
+    ok('Como usar' in pg.inner_text('#helpm'),'"Como usar" foi para Opções')
+    c.close()
+    # ----- computador -----
+    pg=b.new_page(viewport={'width':1400,'height':860});pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.route('**/*',route);pg.goto('file://'+PAGE);pg.wait_for_timeout(500)
+    ok(pg.evaluate("document.querySelector('#side').getBoundingClientRect().width")==0,'sem seleção: nenhum painel lateral ocupando espaço')
+    pg.mouse.move(700,300);pg.mouse.move(700,2);pg.wait_for_timeout(350)
+    ok(hdr(pg),'mouse no topo mostra o cabeçalho')
+    pg.click('#b3d');pg.wait_for_timeout(1200)
+    ok(pg.is_visible('#v3d'),'botão 3D do cabeçalho funciona')
+    pg.mouse.move(700,500);pg.wait_for_timeout(900)
+    ok(not hdr(pg),'tirar o mouse do topo esconde')
+    pg.screenshot(path=OUT+'tc_3d.png')
+    b.close()
+print('\nERROS:',errs if errs else 'nenhum');sys.exit(1 if errs else 0)

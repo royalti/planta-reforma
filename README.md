@@ -4,14 +4,20 @@ Editor de planta baixa (2D/3D) publicado como webapp para a tela de início do i
 
 - `app/index.html`: editor completo (HTML+CSS+JS, three.js r128 local em `vendor/`).
 - `tools/build_webapp.py`: gera `dist/webapp/` (manifest, ícones, service worker, `_headers`). Requer Pillow.
-- `dist/webapp/`: pasta publicada no Cloudflare Pages (projeto `planta-reforma`).
+- `dist/webapp/`: pasta publicada na Cloudflare (Worker `planta-reforma`).
 - `tests/`: testes Playwright e verificação geométrica.
+
+## Endereço
+
+https://planta-reforma.planta-reforma.workers.dev (Cloudflare Workers, arquivos estáticos).
+Repositório: https://github.com/royalti/planta-reforma
 
 ## Publicar
 
 ```
 python3 tools/build_webapp.py
-npx wrangler pages deploy dist/webapp --project-name planta-reforma --branch main
+npx wrangler deploy
 ```
 
+`wrangler.jsonc` publica a pasta `dist/webapp`. Requer `npx wrangler login` na primeira vez.
 Sem senha: quem tiver o link abre. Há apenas `X-Robots-Tag: noindex`.

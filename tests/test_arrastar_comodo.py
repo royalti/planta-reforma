@@ -36,14 +36,15 @@ with sync_playwright() as p:
     load(pg,proj([R('A','Quarto A',2,2,3,3),R('B','Quarto B',8,2,3,3)],box('a',2,2,3,3)+box('b',8,2,3,3),objs=[dict(id='cm',type='cama_casal',x=9.5,y=3.5,w=1.4,h=1.9,d=1.9,a=0)]))
     pg.click('.zoom [data-z=fit]');pg.wait_for_timeout(200)
     drag(pg,(9.5,2.5),(9.5-2.9,2.62))   # solta a ~10 cm do encaixe e um pouco desalinhado
-    ok(pg.is_hidden('#rotd'),'sem porta: não pergunta giro')
+    ok(pg.is_visible('#rotd') and pg.is_hidden('#rotDirs'),'sem porta: quadro abre, mas não pergunta giro')
+    pg.click('#rotd [data-r=ok]');pg.wait_for_timeout(200)
     S=state(pg);B=[r for r in S['rooms'] if r['id']=='B'][0]
     ok(abs(B['x']-5.15)<.001 and abs(B['y']-2)<.001,f'ímã encostou e alinhou: B em {B["x"]},{B["y"]}')
     ok(len(S['walls'])==5,f'paredes soldadas (a do meio e as de cima/baixo emendadas): {len(S["walls"])}')
     cama=[o for o in S['objs'] if o['id']=='cm'][0]
     ok(abs(cama['x']-(9.5-2.85))<.001,'cama foi junto')
     load(pg,proj([R('A','Quarto A',2,2,3,3),R('B','Quarto B',8,2,3,3)],box('a',2,2,3,3)+box('b',8,2,3,3)));pg.click('.zoom [data-z=fit]');pg.wait_for_timeout(200)
-    drag(pg,(9.5,2.5),(9.5-2.9,2.62));pg.click('[data-a=undo]');pg.wait_for_timeout(150);S=state(pg)
+    drag(pg,(9.5,2.5),(9.5-2.9,2.62));pg.click('#rotd [data-r=ok]');pg.wait_for_timeout(200);pg.click('[data-a=undo]');pg.wait_for_timeout(150);S=state(pg)
     ok(len(S['walls'])==8 and [r for r in S['rooms'] if r['id']=='B'][0]['x']==8,'desfazer volta tudo')
     # 2) com porta no lado que solda: painel de giro, prévia e Soldar
     load(pg,proj([R('A','Quarto A',2,2,3,3),R('B','Quarto B',8,2,3,3)],box('a',2,2,3,3)+box('b',8,2,3,3),ops=[D('d1','bl',1.6)]))
@@ -69,7 +70,7 @@ with sync_playwright() as p:
     # 4) parede comum fica uma em cada
     load(pg,proj([R('A','Quarto A',2,2,3,3),R('C','Banho C',5.15,2,2,3)],box('a',2,2,3,3)+[W('ct',5,1.925,7.3,1.925),W('cb',5,5.075,7.3,5.075),W('cr',7.225,1.85,7.225,5.15)]))
     pg.click('.zoom [data-z=fit]');pg.wait_for_timeout(200)
-    drag(pg,(6.1,3.5),(6.1+3,3.5))
+    drag(pg,(6.1,3.5),(6.1+3,3.5));pg.click('#rotd [data-r=ok]');pg.wait_for_timeout(200)
     S=state(pg);C=[r for r in S['rooms'] if r['id']=='C'][0]
     ok(any(w['id']=='ar' for w in S['walls']),'parede comum continua no Quarto A')
     ok(any(abs(w['x1']-(C['x']-.075))<.001 and w['x1']==w['x2'] and w['id']!='ar' for w in S['walls']),'Banho C levou uma cópia da parede')

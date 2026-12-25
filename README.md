@@ -7,6 +7,10 @@ Editor de planta baixa (2D/3D) publicado como webapp para a tela de início do i
 - `dist/webapp/`: pasta publicada na Cloudflare (Worker `planta-reforma`).
 - `tests/`: testes Playwright e verificação geométrica.
 
+## Uso no celular
+
+O menu superior (versão e 3D) fica escondido. **Segure 2 segundos** numa área vazia da planta (ou do 3D) para abri-lo; toque fora dele para esconder. No Mac, levar o mouse ao topo também abre.
+
 ## Endereço
 
 https://planta-reforma.planta-reforma.workers.dev (Cloudflare Workers, arquivos estáticos).

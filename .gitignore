@@ -8,3 +8,5 @@ id_*
 !.dev.vars.example
 .env*
 !.env.example
+
+tests/out/

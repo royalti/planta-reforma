@@ -1,5 +1,5 @@
 // Cache para abrir sem internet. A versão muda a cada atualização do index.html.
-const CACHE='planta-9823b34c95';
+const CACHE='planta-31c7be07a6';
 const SHELL=['./','index.html','manifest.webmanifest','vendor/three.min.js','vendor/OrbitControls.js','icons/apple-touch-icon.png','icons/icon-192.png','icons/icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('planta-')&&n!==CACHE&&n!=='planta-fontes').map(n=>caches.delete(n)))).then(()=>self.clients.claim()))});

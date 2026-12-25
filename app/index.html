@@ -116,6 +116,7 @@ body.vm header,body.vm .tools,body.vm .side,body.vm .zoom,body.vm .hint,body.vm 
 .rotd .btn[hidden]{display:none}
 .rotd .ck[hidden]{display:none}
 .ms{align-items:center;gap:10px;padding:4px 4px 4px 14px;font-size:14px;font-weight:600;white-space:nowrap;background:var(--paper)}.ms .btn{min-height:40px}
+.wk .btn[hidden],.c3 .btn[hidden]{display:none}.wk .btn:disabled{opacity:.4}
 .tools [data-tool=sel]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .vmx{display:none;position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:30;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--ink);opacity:.55;font-size:20px;line-height:1;place-items:center}
 body.vm .vmx{display:grid}
@@ -146,12 +147,14 @@ body.vm .vmx{display:grid}
     <label><input id="real" type="checkbox" checked style="width:20px;height:20px;accent-color:var(--acc)"> Realista</label>
     <button class="btn" id="cam">Centralizar</button>
     <button class="btn pri" id="tourb">▶ Tour pela casa</button>
+    <button class="btn" id="tourm" hidden>▶ Meu caminho</button>
     <span class="note" style="margin:0">1 dedo gira · 2 dedos aproximam e arrastam. Abaixe as paredes para ver por dentro.</span>
    </div>
   </div>
   <div id="sv" class="sv" role="status" aria-live="polite"></div>
   <div id="ms" class="seg wk ms" role="group" aria-label="Seleção múltipla" hidden><span id="msn" aria-live="polite"></span><button class="btn pri">Concluir</button></div>
   <div id="wk" class="seg wk" role="group" aria-label="Tipo de parede" hidden><button data-wk="parede" class="on">Parede</button><button data-wk="muro">Muro</button></div>
+  <div id="rt" class="seg wk ms" role="group" aria-label="Caminho do drone" hidden><span id="rtL"></span><button class="btn" id="rtX">Limpar</button><button class="btn pri" id="rtGo">▶ Voar</button></div>
   <div id="hint" class="hint" role="status"></div>
   <div id="lp" class="lp"></div>
   <div class="legend" aria-hidden="true"><span><i class="lg-new"></i>Paredes novas</span><span><i class="lg-del"></i>A demolir</span></div>
@@ -165,6 +168,7 @@ body.vm .vmx{display:grid}
  <button data-tool="porta"><svg viewBox="0 0 24 24"><path d="M3 20h18M6 20V6M6 6a14 14 0 0 1 14 14"/></svg>Porta</button>
  <button data-tool="janela"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM12 5v14M4 12h16"/></svg>Janela</button>
  <button data-a="objs"><svg viewBox="0 0 24 24"><path d="M12 21v-7M12 14c-4 0-6-3-6-7 4 0 6 3 6 7zM12 14c3 0 5-2 5-5-3 0-5 2-5 5"/></svg>Objetos</button>
+ <button data-tool="rota"><svg viewBox="0 0 24 24"><circle cx="5" cy="5" r="2.6"/><circle cx="19" cy="5" r="2.6"/><circle cx="5" cy="19" r="2.6"/><circle cx="19" cy="19" r="2.6"/><path d="M7 7l3 3M17 7l-3 3M7 17l3-3M17 17l-3-3M10 10h4v4h-4z"/></svg>Drone</button>
  <span class="sep"></span>
  <button data-a="undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Desfazer</button>
  <button data-a="redo"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg>Refazer</button>
@@ -995,7 +999,7 @@ function render(){
  document.body.classList.toggle('cmp',!!opts.cmp&&mode==='2d');$('[data-a=cmp]').classList.toggle('on',!!opts.cmp);$('[data-a=objs]').classList.toggle('on',tool==='obj');
  $('#stat').textContent=`Área útil interna ${fmt(util)} m² · terreno${S.lot2?'s':''} ${fmt(lots().reduce((a,l)=>a+l.w*l.h,0))} m²`;
  $('[data-a=undo]').disabled=hi<=0;$('[data-a=redo]').disabled=hi>=hist.length-1;
- if(mode==='2d')svg.innerHTML=plan(view,true)}
+ if(mode==='2d')svg.innerHTML=plan(view,true)+(tool==='rota'?rotaSVG():'')}
 function lots(){const L=[{x:0,y:0,w:S.lot.w,h:S.lot.h}];if(S.lot2)L.push(S.lot2);return L}
 function bounds(){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const l of lots()){x0=Math.min(x0,l.x);y0=Math.min(y0,l.y);x1=Math.max(x1,l.x+l.w);y1=Math.max(y1,l.y+l.h)}return{x0:x0-1.4,y0:y0-.3,x1:x1+.3,y1:y1+.5}}
 function fit(){const r=svg.getBoundingClientRect(),Wd=r.width||360,Ht=Math.max(200,(r.height||400)-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tbh'))||0)),pad=20,b=bounds(),bw=b.x1-b.x0,bh=b.y1-b.y0;
@@ -1130,6 +1134,7 @@ svg.addEventListener('pointerdown',e=>{
  const p=toW(e.clientX,e.clientY),base=JSON.stringify(S),pan={k:'pan',c0:{x:e.clientX,y:e.clientY},v0:Object.assign({},view)};
  if(pendRot){drag=pan;return}
  if(msel){msDown(e,p,base);return}
+ if(tool==='rota'){rotaDown(p);return}
  if(tool==='sel'){
   const h=hit(p,e.pointerType!=='mouse');
   const ring=fn=>{const r0=svg.getBoundingClientRect();lpEl.style.left=(e.clientX-r0.left)+'px';lpEl.style.top=(e.clientY-r0.top)+'px';lpEl.classList.remove('on');void lpEl.offsetWidth;lpEl.classList.add('on');
@@ -1154,6 +1159,7 @@ addEventListener('pointermove',e=>{
  if(!drag)return;const p=toW(e.clientX,e.clientY);
  if(drag.k==='pan'){const dx=e.clientX-drag.c0.x,dy=e.clientY-drag.c0.y;if(Math.hypot(dx,dy)>4){drag.moved=true;clearTimeout(fillTm)}if(drag.moved){view.tx=drag.v0.tx+dx;view.ty=drag.v0.ty+dy;render()}return}
  if(drag.k==='move'||drag.k==='handle'){const dx=p.x-drag.p0.x,dy=p.y-drag.p0.y;if(!drag.moved&&Math.hypot(dx,dy)*view.s<4)return;drag.moved=true;S=JSON.parse(drag.base);applyDrag(dx,dy);render();return}
+ if(drag.k==='rota'){const l=drag.pts[drag.pts.length-1];if(Math.hypot(p.x-l[0],p.y-l[1])>.08){drag.pts.push([r6(p.x),r6(p.y)]);render()}return}
  if(drag.k==='mq'){if(!drag.moved&&Math.hypot(p.x-drag.a.x,p.y-drag.a.y)*view.s<6)return;drag.moved=true;drag.b=p;render();return}
  if(drag.k==='mmove'){const dx=p.x-drag.p0.x,dy=p.y-drag.p0.y;if(!drag.moved&&Math.hypot(dx,dy)*view.s<6)return;drag.moved=true;S=JSON.parse(drag.base);for(const{it}of mItems()){it.x+=snap(dx);it.y+=snap(dy)}render();return}
  if(drag.k==='draw-wall'){const a=drag.a,b={x:snap(p.x),y:snap(p.y)};if(Math.abs(b.x-a.x)>=Math.abs(b.y-a.y))b.y=a.y;else b.x=a.x;
@@ -1163,6 +1169,7 @@ function up(e){
  ptrs.delete(e.pointerId);cancelLP();
  if(pinch){if(ptrs.size<2)pinch=null;return}
  if(!drag)return;const d=drag;drag=null;
+ if(d.k==='rota'){rotaUp(d);return}
  if(d.k==='mq'||d.k==='mmove'){if(msel)msUp(d);return}
  if(pendRot)return;
  // duplo toque (ou clique duplo) no mesmo ponto cria coluna
@@ -1195,8 +1202,8 @@ document.querySelector('.zoom').addEventListener('click',e=>{const b=e.target.cl
  if(b.dataset.z==='fit')fit();else zoomAt(r.width/2,r.height/2,b.dataset.z==='in'?1.3:1/1.3)});
 
 function setTool(t){msOff();tool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));const ob=$('[data-a=objs]');if(ob)ob.classList.toggle('on',t==='obj');
- const H={obj:'Toque onde quer colocar: '+(OBJ[objType]?OBJ[objType].n:'')+'.',parede:'Escolha Parede ou Muro e arraste na planta para desenhar. A ponta se alinha a paredes a menos de 30 cm.',comodo:'Arraste na planta para desenhar o cômodo.',porta:'Toque sobre uma parede para colocar a porta.',janela:'Toque sobre uma parede para colocar a janela.'};
- $('#wk').hidden=t!=='parede';hint(H[t]||'',!!H[t]);svg.style.cursor=t==='sel'?'default':'crosshair'}
+ const H={obj:'Toque onde quer colocar: '+(OBJ[objType]?OBJ[objType].n:'')+'.',parede:'Escolha Parede ou Muro e arraste na planta para desenhar. A ponta se alinha a paredes a menos de 30 cm.',comodo:'Arraste na planta para desenhar o cômodo.',porta:'Toque sobre uma parede para colocar a porta.',janela:'Toque sobre uma parede para colocar a janela.',rota:'Deslize o dedo pela planta para traçar o caminho do drone. Dois dedos movem a tela.'};
+ $('#wk').hidden=t!=='parede';if((t==='rota')!==!$('#rt').hidden){if(t==='rota'&&sel){sel=null;panel()}$('#rt').hidden=t!=='rota';rotaBar();render()}hint(H[t]||'',!!H[t]);svg.style.cursor=t==='sel'?'default':'crosshair'}
 function hint(t,stay){const h=$('#hint');clearTimeout(hint.tm);if(!t){h.classList.remove('on');return}h.textContent=t;h.classList.add('on');if(!stay)hint.tm=setTimeout(()=>h.classList.remove('on'),3500)}
 $('.tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.tool==='sel'&&msEat){msEat=false;return}
@@ -1289,7 +1296,7 @@ function init3(){
  const ro3=new ResizeObserver(size3);ro3.observe(host);size3();resetCam();
  let t0=0;const loop=t=>{requestAnimationFrame(loop);const dt=(t-t0)/1000||0;t0=t;if(mode!=='3d')return;if(tour)tourStep(dt);else if(!ctl.update()&&!sujo3)return;sujo3=false;rd.render(scene,cam);if(tour)qual3(dt)};loop(0);
  return true}
-function size3(){if(!three)return;const r=three.host.getBoundingClientRect();if(!r.width||!r.height)return;three.rd.setSize(r.width,r.height);three.cam.aspect=r.width/r.height;if(tour){three.cam.near=.05;three.cam.fov=clamp(2*Math.atan(Math.tan(.56)/three.cam.aspect)*180/Math.PI,62,84)}three.cam.updateProjectionMatrix();sujo3=true}
+function size3(){if(!three)return;const r=three.host.getBoundingClientRect();if(!r.width||!r.height)return;three.rd.setSize(r.width,r.height);three.cam.aspect=r.width/r.height;if(tour){three.cam.near=.05;three.cam.fov=clamp(2*Math.atan(.9/three.cam.aspect)*180/Math.PI,66,104)}three.cam.updateProjectionMatrix();sujo3=true}
 function resetCam(){sujo3=true;const k=Math.max(1,1.05/(three.cam.aspect||1.5));three.cam.position.set(-7*k,20*k,19*k);three.ctl.target.set(0,0,0);three.ctl.update()}
 function build3(){
  sujo3=true;const G=three.group,RL=real3(),cut=tour?9:num($('#cut').value)||3,dead=[];G.traverse(o=>{if(o!==G)dead.push(o)});
@@ -1500,8 +1507,8 @@ function tourPlan(){const N=navGrid(),cell=k=>({x:N.X(k%N.w),y:N.Y(Math.floor(k/
   leg.stops.push({i:leg.pts.length-1,r:b.r});left.splice(left.indexOf(b),1)}
  return{N,legs:legs.filter(l=>l.stops.length).map(l=>tourPath(N,l))}}
 // Suaviza a linha sem deixar nenhum ponto entrar em obstáculo e calcula a altura
-function tourPath(N,l){let p=l.pts;const free=(x,y)=>{const k=N.at(x,y);return k>=0&&N.ok[k]};
- for(let t=0;t<70;t++)for(let i=1;i<p.length-1;i++){const x=(p[i-1].x+2*p[i].x+p[i+1].x)/4,y=(p[i-1].y+2*p[i].y+p[i+1].y)/4;if(free(x,y)){p[i].x=x;p[i].y=y}}
+function tourPath(N,l,suave){let p=l.pts;const free=(x,y)=>{const k=N.at(x,y);return k>=0&&N.ok[k]};
+ for(let t=0;t<(suave||70);t++)for(let i=1;i<p.length-1;i++){const x=(p[i-1].x+2*p[i].x+p[i+1].x)/4,y=(p[i-1].y+2*p[i].y+p[i+1].y)/4;if(free(x,y)){p[i].x=x;p[i].y=y}}
  let s=0;p.forEach((q,i)=>{if(i)s+=Math.hypot(q.x-p[i-1].x,q.y-p[i-1].y);q.s=s;const c=N.cap[N.at(q.x,q.y)];q.c=c;q.h=Math.min(c,c>2.5?2.7+.35*Math.sin(s*.35):1.72+.2*Math.sin(s*.45))});
  for(let i=1;i<p.length;i++)p[i].h=Math.min(p[i].h,p[i-1].h+.45*(p[i].s-p[i-1].s));for(let i=p.length-2;i>=0;i--)p[i].h=Math.min(p[i].h,p[i+1].h+.45*(p[i+1].s-p[i].s));
  return{pts:p,len:s,stops:l.stops.map(q=>({s:p[q.i].s,r:q.r}))}}
@@ -1512,10 +1519,31 @@ function openYaw(N,x,y){const r=roomAt(x,y),D=[];for(let i=0;i<36;i++){const a=i
   for(const o of S.objs){if(o.type==='grama'||!r||!rIn(r,o.x,o.y))continue;const d=Math.hypot(o.x-x,o.y-y);if(d>.7&&d<7&&Math.abs(angd(Math.atan2(o.y-y,o.x-x),a))<.45)q+=3.2*Math.min(1.6,Math.max(o.w,o.d))}
   if(q>m){m=q;b=a}}return b}
 
+// ---------- caminho desenhado com o dedo ----------
+let rota=null; // {ver,pts}: traço do dedo em metros, guardado por versão da planta
+const rotaKey=()=>KEY+'-rota-'+ver;
+function rotaPts(){if(!rota||rota.ver!==ver){let p=[];try{p=JSON.parse(localStorage.getItem(rotaKey())||'[]')}catch(e){}rota={ver,pts:Array.isArray(p)?p.filter(q=>Array.isArray(q)&&isFinite(q[0])&&isFinite(q[1])).slice(0,4000):[]}}return rota.pts}
+function rotaSet(p){rota={ver,pts:p};try{if(p.length)localStorage.setItem(rotaKey(),JSON.stringify(p));else localStorage.removeItem(rotaKey())}catch(e){}rotaBar();render()}
+function rotaBar(){const n=rotaPts().length;$('#rtL').textContent=n?'Seu caminho':'Desenhe o caminho';$('#rtX').hidden=!n;$('#rtGo').disabled=!n}
+function rotaDown(p){const a=rotaPts(),u=a[a.length-1],liga=u&&Math.hypot(u[0]-p.x,u[1]-p.y)<Math.max(.4,30/view.s);drag={k:'rota',pts:(liga?a:[]).concat([[r6(p.x),r6(p.y)]]),n:liga?a.length:0}}
+function rotaUp(d){let L=0;for(let i=Math.max(1,d.n);i<d.pts.length;i++)L+=Math.hypot(d.pts[i][0]-d.pts[i-1][0],d.pts[i][1]-d.pts[i-1][1]);if(L<.5){render();return}
+ rotaSet(d.pts);const n=rotaPlan(d.pts).legs.length;hint(!n?'O caminho ficou em cima de paredes. Desenhe de novo pelos cômodos.':n>1?'Há um trecho sem porta: ali o drone corta a cena e continua do outro lado.':'Caminho pronto. Toque em Voar, ou comece na ponta para continuar.',true)}
+function rotaSVG(){const p=drag&&drag.k==='rota'?drag.pts:rotaPts();if(p.length<2)return'';const w=k=>k/view.s,a=p[0],b=p[p.length-1],q=p.map(v=>v.join()).join(' '),l=(c,k)=>`<polyline points="${q}" fill="none" stroke="${c}" stroke-width="${w(k)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+ return`<g class="rota" pointer-events="none" transform="translate(${view.tx} ${view.ty}) scale(${view.s})">${l('#fff',9)}${l('#1f5fd6',5)}<circle cx="${a[0]}" cy="${a[1]}" r="${w(8)}" fill="#fff" stroke="#1f5fd6" stroke-width="${w(4)}"/><circle cx="${b[0]}" cy="${b[1]}" r="${w(11)}" fill="#1f5fd6" stroke="#fff" stroke-width="${w(3)}"/></g>`}
+// Do traço ao voo: tira o que caiu em parede e religa os pedaços pela porta mais próxima
+function rotaPlan(tr){const N=navGrid(),cell=k=>({x:N.X(k%N.w),y:N.Y(Math.floor(k/N.w))}),livre=(x,y)=>{const k=N.at(x,y);return k>=0&&!!N.ok[k]},legs=[];let leg=null,u=null;
+ for(let i=0;i<tr.length;i++){const a=tr[Math.max(0,i-1)],n=Math.max(1,Math.ceil(Math.hypot(tr[i][0]-a[0],tr[i][1]-a[1])/NC));
+  for(let j=1;j<=n;j++){const x=a[0]+(tr[i][0]-a[0])*j/n,y=a[1]+(tr[i][1]-a[1])*j/n;if(!livre(x,y))continue;const d=u?Math.hypot(x-u.x,y-u.y):0;if(u&&d<1e-6)continue;
+   let reto=true;for(let m=1;m<d/.05;m++)if(!livre(u.x+(x-u.x)*m*.05/d,u.y+(y-u.y)*m*.05/d)){reto=false;break}
+   if(!leg)legs.push(leg={pts:[]});
+   else if(!reto){const k0=N.at(u.x,u.y),k1=N.at(x,y),D=dijk(N,k0);if(D.C[k1]>=1e8)legs.push(leg={pts:[]});else{const T=[];for(let k=D.P[k1];k!==k0&&k>=0;k=D.P[k])T.push(cell(k));T.reverse().forEach(v=>leg.pts.push(v))}}
+   leg.pts.push(u={x,y})}}
+ return{N,legs:legs.filter(l=>l.pts.length>3).map(l=>{const e=l.pts[l.pts.length-1];l.stops=[{i:l.pts.length-1,r:roomAt(e.x,e.y)}];return tourPath(N,l,14)})}}
+
 // ---------- passeio ----------
-function tourOn(){if(!init3())return;if(mode!=='3d')setMode('3d');hint('Preparando o passeio…',true);document.body.classList.remove('hdr');
- setTimeout(()=>{const P=tourPlan();if(!P.legs.length){hint('Crie um cômodo na planta para fazer o passeio.');return}
-  tour={P,li:0,s:0,v:0,hold:0,next:0,yaw:0,pitch:-.06,play:true,vel:1,free:false,h:1.7,dy:0,dp:0,j:{x:0,y:0},up:0,keys:{},t:0,x:0,y:0,room:null};
+function tourOn(meu){meu=meu===true;const volta=mode;if(!init3())return;if(mode!=='3d')setMode('3d');hint('Preparando o passeio…',true);document.body.classList.remove('hdr');
+ setTimeout(()=>{const P=meu?rotaPlan(rotaPts()):tourPlan();if(!P.legs.length){hint(meu?'O caminho ficou em cima de paredes. Desenhe de novo pelos cômodos.':'Crie um cômodo na planta para fazer o passeio.');return}
+  tour={P,volta,meu,li:0,s:0,v:0,hold:0,next:0,yaw:0,pitch:-.06,play:true,vel:1,free:false,h:1.7,dy:0,dp:0,j:{x:0,y:0},up:0,keys:{},t:0,x:0,y:0,room:null};
   tourLeg(0);three.ctl.enabled=false;document.body.classList.add('tour');$('#tour').hidden=false;build3();size3();dirty3=true;tourUI();hint('');tourPlace()},30)}
 function tourOff(){if(!tour)return;tour=null;document.body.classList.remove('tour','livre');$('#tour').hidden=true;if(!three)return;three.ctl.enabled=true;three.cam.fov=45;three.cam.near=.1;size3();if(mode==='3d'){build3();dirty3=false}resetCam()}
 function tourLeg(i){const T=tour,l=T.P.legs[i];T.li=i;T.s=0;T.v=0;T.next=0;T.hold=0;const a=legAt(l,0),b=legAt(l,1.2);T.x=a.x;T.y=a.y;T.h=a.h;T.yaw=l.len>.3?Math.atan2(b.y-a.y,b.x-a.x):openYaw(T.P.N,a.x,a.y)}
@@ -1535,14 +1563,15 @@ function freeStep(dt){const T=tour,N=T.P.N,k=T.keys,f=clamp(-T.j.y+(k.w?1:0)-(k.
  const nx=(c*f-s*r)*v,ny=(s*f+c*r)*v,go=(x,y)=>{const q=N.at(x,y);if(q<0||(T.h<3.15&&!N.ok[q]))return false;if(T.h<2.95&&T.h>N.cap[q])T.h=Math.max(N.cap[q],T.h-dt*2.5);T.x=x;T.y=y;return true};
  if(nx||ny)go(T.x+nx,T.y+ny)||go(T.x+nx,T.y)||go(T.x,T.y+ny);
  const u=T.up+(k.e?1:0)-(k.q?1:0);if(u){let h=clamp(T.h+u*dt*1.8,.5,12);const q=N.at(T.x,T.y);if(h<3.15&&T.h>=3.15&&q>=0&&!N.ok[q])h=3.15;T.h=h}}
-function tourPlace(){const T=tour,c=three.cam,o=three.group.position,y=T.yaw+T.dy,p=clamp((T.free?0:(T.h>2.3?-.2:-.09)-(c.aspect<1?.09:0))+T.dp,-1.35,1.1),h=T.h+(T.free?0:.012*Math.sin(T.t*1.3));
+function tourPlace(){const T=tour,c=three.cam,o=three.group.position,y=T.yaw+T.dy,p=clamp(-(T.h>2.3?.32:c.aspect<1?.26:.2)*(T.free?.6:1)+T.dp,-1.35,1.1),h=T.h+(T.free?0:.012*Math.sin(T.t*1.3));
  c.position.set(T.x+o.x,h,T.y+o.z);c.lookAt(c.position.x+Math.cos(y)*Math.cos(p),h+Math.sin(p),c.position.z+Math.sin(y)*Math.cos(p));
  const r=roomAt(T.x,T.y);if(r!==T.room){T.room=r;$('#trRoom').textContent=r?r.name:'Área externa'}}
-function tourUI(){const T=tour;document.body.classList.toggle('livre',T.free);$('#trPlay').textContent=T.fim?'↻ Rever':T.play?'❚❚ Pausar':'▶ Continuar';$('#trPlay').hidden=T.free;$('#trVel').textContent=T.vel+'×';$('#trFree').textContent=T.free?'Tour automático':'Voo livre'}
-$('#tourb').addEventListener('click',tourOn);
+function tourUI(){const T=tour;document.body.classList.toggle('livre',T.free);$('#trPlay').textContent=T.fim?'↻ Rever':T.play?'❚❚ Pausar':'▶ Continuar';$('#trPlay').hidden=T.free;$('#trVel').textContent=T.vel+'×';$('#trFree').textContent=T.free?(T.meu?'Seguir caminho':'Tour automático'):'Voo livre'}
+function tourSai(){const v=tour&&tour.volta;tourOff();if(v&&v!==mode)setMode(v)}
+$('#tourb').addEventListener('click',()=>tourOn());$('#rtX').addEventListener('click',()=>{rotaSet([]);hint('Caminho apagado.')});for(const i of['#tourm','#rtGo'])$(i).addEventListener('click',()=>tourOn(true));
 $('#real').addEventListener('change',()=>{if(three)build3()});
 $('#tour').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!tour)return;const T=tour;
- if(b.id==='trX'){tourOff();return}
+ if(b.id==='trX'){tourSai();return}
  if(b.id==='trPlay'){if(T.fim){T.fim=false;T.play=true;fade3(()=>tourLeg(0))}else T.play=!T.play}
  else if(b.id==='trVel')T.vel=T.vel===1?2:T.vel===2?.5:1;
  else if(b.id==='trFree'){if(T.wait)return;T.yaw+=T.dy;T.dy=0;T.free=!T.free;if(!T.free){T.dp=0;T.j={x:0,y:0};T.up=0;T.keys={};T.fim=false;T.play=true;fade3(()=>{let a=null;T.P.legs.forEach((l,i)=>l.pts.forEach(p=>{const d=Math.hypot(p.x-T.x,p.y-T.y);if(!a||d<a.d)a={d,i,s:p.s}}));const l=T.P.legs[a.i];T.li=a.i;T.s=a.s;T.hold=0;T.next=l.stops.findIndex(q=>q.s>=a.s-.01);if(T.next<0)T.next=l.stops.length-1})}}
@@ -1555,13 +1584,13 @@ $('#tour').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  J.addEventListener('pointerdown',e=>{if(!tour||j!==null)return;j=e.pointerId;J.setPointerCapture(j);mv(e)});J.addEventListener('pointermove',e=>{if(tour&&e.pointerId===j)mv(e)});J.addEventListener('pointerup',end);J.addEventListener('pointercancel',end);
  for(const[id,u]of[['#trUp',1],['#trDn',-1]]){const b=$(id);b.addEventListener('pointerdown',e=>{if(tour){tour.up=u;b.setPointerCapture(e.pointerId)}});for(const k of['pointerup','pointercancel'])b.addEventListener(k,()=>{if(tour)tour.up=0})}}
 const KM={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};
-addEventListener('keydown',e=>{if(!tour)return;const k=KM[e.key.toLowerCase()]||e.key.toLowerCase();if(k==='escape'){tourOff();return}if(k===' '&&!tour.free){e.preventDefault();$('#trPlay').click();return}if(tour.free&&'wasdqe'.includes(k)){e.preventDefault();tour.keys[k]=1}});
+addEventListener('keydown',e=>{if(!tour)return;const k=KM[e.key.toLowerCase()]||e.key.toLowerCase();if(k==='escape'){tourSai();return}if(k===' '&&!tour.free){e.preventDefault();$('#trPlay').click();return}if(tour.free&&'wasdqe'.includes(k)){e.preventDefault();tour.keys[k]=1}});
 addEventListener('keyup',e=>{if(tour)tour.keys[KM[e.key.toLowerCase()]||e.key.toLowerCase()]=0});
 // Qualidade automática: se o aparelho não acompanha, reduz a resolução em passos
 let qf=0,qt=0;function qual3(dt){if(!real3()||dt>.5){qf=qt=0;return}qf++;qt+=dt;if(qf<50)return;const m=qt/qf,p=three.rd.getPixelRatio();qf=qt=0;if(m>.034&&p>1){three.rd.setPixelRatio(Math.max(1,p-.25));size3()}}
 // Consulta usada pelos testes
-function tourInfo(){if(!tour)return null;const T=tour;return{hold:T.hold,wait:!!T.wait,x:T.x,y:T.y,h:T.h,yaw:T.yaw,li:T.li,s:T.s,fim:!!T.fim,free:T.free,play:T.play,room:T.room&&T.room.id,ok:!!T.P.N.ok[T.P.N.at(T.x,T.y)],calls:three.rd.info.render.calls,tris:three.rd.info.render.triangles,
- legs:T.P.legs.map(l=>({len:l.len,stops:l.stops.map(q=>q.r.id),pts:l.pts.map(p=>[p.x,p.y,p.h,p.c,T.P.N.ok[T.P.N.at(p.x,p.y)]])}))}}
+function tourInfo(){if(!tour)return null;const T=tour;return{hold:T.hold,fov:three.cam.fov,pitch:Math.asin(three.cam.getWorldDirection(new THREE.Vector3()).y),wait:!!T.wait,x:T.x,y:T.y,h:T.h,yaw:T.yaw,li:T.li,s:T.s,fim:!!T.fim,free:T.free,play:T.play,room:T.room&&T.room.id,ok:!!T.P.N.ok[T.P.N.at(T.x,T.y)],calls:three.rd.info.render.calls,tris:three.rd.info.render.triangles,
+ legs:T.P.legs.map(l=>({len:l.len,stops:l.stops.map(q=>q.r&&q.r.id),pts:l.pts.map(p=>[p.x,p.y,p.h,p.c,T.P.N.ok[T.P.N.at(p.x,p.y)]])}))}}
 
 function switchVer(v){if(!VERS[v]||v===ver)return;rotDone();msOff();save();cmpCache=null;ver=v;try{localStorage.setItem(KEY+'-ver',v)}catch(e){}
  S=fixS(load()||VERS[v].make());hist=[JSON.stringify(S)];hi=0;sel=null;dirty3=true;$('#ver').value=v;fit();panel();
@@ -1633,7 +1662,7 @@ function cloudOpen(id,v,bt){const st=sanitize(v.dados);if(!st||!/^(proposta3|p2|
  try{localStorage.setItem(VERS[id].key,JSON.stringify(fixS(st)))}catch(e){}
  if(id===ver){S=fixS(st);sel=null;commit();fit();panel()}else{save();switchVer(id)}$('#menu').hidden=true;hint('Versão salva aberta: '+VNAME[id]+'.')}
 function setMode(m){msOff();if(m!=='3d')tourOff();
- mode=m;document.body.classList.toggle('m3',m==='3d');$('#v2d').hidden=m!=='2d';$('#v3d').hidden=m!=='3d';$('#b2d').classList.toggle('on',m==='2d');$('#b3d').classList.toggle('on',m==='3d');
+ mode=m;document.body.classList.toggle('m3',m==='3d');$('#v2d').hidden=m!=='2d';$('#v3d').hidden=m!=='3d';$('#tourm').hidden=!rotaPts().length;$('#b2d').classList.toggle('on',m==='2d');$('#b3d').classList.toggle('on',m==='3d');
  if(m==='3d'){hint('');if(init3()){size3();const f=()=>{if(mode==='3d'&&dirty3){build3();dirty3=false}};if(real3()&&!three.sky){hint('Preparando o 3D…',true);setTimeout(()=>{f();hint('')},40)}else f()}}else render()}
 $('#b2d').addEventListener('click',()=>setMode('2d'));$('#b3d').addEventListener('click',()=>setMode('3d'));
 

@@ -17,10 +17,15 @@ CASA = dict(v=1, kit=1, rooms=[R('A', 2, 2, 4, 4), R('B', 6, 2, 4, 4), R('C', 10
   ops=[dict(id='p1', wall='m', type='porta', off=2, w=.8, h=2.1, sill=0, side=1, flip=False, fix=0), dict(id='p0', wall='l', type='porta', off=2, w=.9, h=2.1, sill=0, side=1, flip=False, fix=0)])
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'])
+    # https como no app real: em file:// o Chromium de teste às vezes não entrega as gravações do localStorage
+    URL = 'https://planta.test/'
+    def rt(r):
+        if r.request.url == URL: r.fulfill(body=open(PAGE).read(), content_type='text/html')
+        else: route(r)
     def nova(w, h, ver=None, dados=None, **k):
-        cx = b.new_context(viewport={'width': w, 'height': h}, **k); pg = cx.new_page(); pg.set_default_timeout(25000); pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/*', route)
+        cx = b.new_context(viewport={'width': w, 'height': h}, **k); pg = cx.new_page(); pg.set_default_timeout(25000); pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/*', rt)
         pg.add_init_script("if(!localStorage.getItem('planta-reforma-v1-ver')){localStorage.setItem('planta-reforma-v1-ver',%s);%s}" % (json.dumps(ver or 'proposta3'), "localStorage.setItem('planta-reforma-v1',%s)" % json.dumps(json.dumps(dados)) if dados else ''))
-        pg.goto('file://' + PAGE); pg.wait_for_timeout(300); return pg
+        pg.goto(URL); pg.wait_for_timeout(300); return pg
     def abre(pg):
         pg.evaluate("setMode('3d')"); pg.click('#tourb'); pg.wait_for_function('tourInfo()', polling=200)
     qual = sys.argv[1] if len(sys.argv) > 1 else 'tudo'
